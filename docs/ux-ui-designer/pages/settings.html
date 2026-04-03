@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>系统设置 - 车牌管理系统</title>
+<style>
+  * { margin:0;padding:0;box-sizing:border-box; }
+  body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;background:#F1F5F9;min-height:100vh;display:flex; }
+
+  /* === 侧边栏 === */
+  .sidebar { width:220px;background:#0F172A;color:#fff;display:flex;flex-direction:column;flex-shrink:0;position:fixed;top:0;left:0;bottom:0;z-index:100;transition:transform .3s; }
+  .sidebar-logo { padding:20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid rgba(255,255,255,.08); }
+  .sidebar-logo .icon { width:36px;height:36px;background:#2563EB;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0; }
+  .sidebar-logo .icon svg { width:20px;height:20px;fill:#fff; }
+  .sidebar-logo span { font-size:15px;font-weight:600;white-space:nowrap; }
+  .sidebar-nav { padding:12px 0;flex:1; }
+  .nav-item { display:flex;align-items:center;gap:12px;padding:10px 20px;color:#94A3B8;text-decoration:none;font-size:14px;transition:all .15s;border-left:3px solid transparent;cursor:pointer; }
+  .nav-item svg { width:20px;height:20px;fill:currentColor;flex-shrink:0; }
+  .nav-item:hover { color:#E2E8F0;background:rgba(255,255,255,.05); }
+  .nav-item.active { color:#fff;background:rgba(37,99,235,.15);border-left-color:#2563EB;font-weight:500; }
+  .sidebar-footer { padding:16px 20px;border-top:1px solid rgba(255,255,255,.08); }
+  .sidebar-footer .user-info { display:flex;align-items:center;gap:10px; }
+  .sidebar-footer .avatar { width:32px;height:32px;background:#2563EB;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;flex-shrink:0; }
+  .sidebar-footer .user-name { font-size:13px;color:#E2E8F0; }
+  .sidebar-footer .logout { font-size:12px;color:#64748B;cursor:pointer;text-decoration:none; }
+  .sidebar-footer .logout:hover { color:#EF4444; }
+
+  /* === 主区域 === */
+  .main { flex:1;margin-left:220px;display:flex;flex-direction:column;min-height:100vh; }
+  .topbar { background:#fff;padding:0 24px;height:56px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #E2E8F0;position:sticky;top:0;z-index:50; }
+  .topbar-left { display:flex;align-items:center;gap:16px; }
+  .topbar h1 { font-size:17px;font-weight:600;color:#0F172A; }
+  .menu-btn { display:none;width:36px;height:36px;border:none;background:none;cursor:pointer;border-radius:6px;align-items:center;justify-content:center; }
+  .menu-btn svg { width:22px;height:22px;fill:#334155; }
+  .menu-btn:hover { background:#F1F5F9; }
+  .content { padding:24px;flex:1;max-width:760px; }
+
+  /* === 按钮 === */
+  .btn { display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 16px;border:none;border-radius:6px;font-size:13px;font-weight:500;cursor:pointer;transition:all .15s;font-family:inherit;white-space:nowrap; }
+  .btn svg { width:16px;height:16px;fill:currentColor; }
+  .btn-primary { background:#2563EB;color:#fff; }
+  .btn-primary:hover { background:#3B82F6; }
+  .btn-secondary { background:#fff;color:#334155;border:1px solid #E2E8F0; }
+  .btn-secondary:hover { background:#F8FAFC; }
+
+  /* === 设置卡片 === */
+  .setting-card {
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.06);
+    margin-bottom: 20px;
+    overflow: hidden;
+  }
+  .setting-card-header {
+    padding: 20px 24px;
+    border-bottom: 1px solid #F1F5F9;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .setting-card-header .card-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .setting-card-header .card-icon svg { width:18px;height:18px; }
+  .card-icon.blue { background:#EFF6FF; }
+  .card-icon.blue svg { fill:#2563EB; }
+  .card-icon.green { background:#D1FAE5; }
+  .card-icon.green svg { fill:#059669; }
+  .card-icon.amber { background:#FEF3C7; }
+  .card-icon.amber svg { fill:#D97706; }
+  .setting-card-header h3 {
+    font-size: 15px;
+    font-weight: 600;
+    color: #0F172A;
+  }
+  .setting-card-header p {
+    font-size: 12px;
+    color: #64748B;
+    margin-top: 2px;
+  }
+  .setting-card-body {
+    padding: 24px;
+  }
+  .form-group {
+    margin-bottom: 20px;
+  }
+  .form-group:last-child { margin-bottom:0; }
+  .form-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    color: #334155;
+    margin-bottom: 6px;
+  }
+  .form-label .required { color:#EF4444; }
+  .form-input {
+    width: 100%;
+    max-width: 320px;
+    height: 36px;
+    border: 1px solid #E2E8F0;
+    border-radius: 6px;
+    padding: 0 12px;
+    font-size: 13px;
+    color: #0F172A;
+    outline: none;
+    font-family: inherit;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .form-input:focus { border-color:#2563EB;box-shadow:0 0 0 3px rgba(37,99,235,.1); }
+  .form-input::placeholder { color:#94A3B8; }
+  .form-hint {
+    font-size: 12px;
+    color: #94A3B8;
+    margin-top: 4px;
+  }
+  .form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    max-width: 640px;
+  }
+  .input-suffix {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .input-suffix .form-input { max-width:200px; }
+  .input-suffix .suffix {
+    font-size: 13px;
+    color: #64748B;
+    white-space: nowrap;
+  }
+  .setting-card-footer {
+    padding: 16px 24px;
+    border-top: 1px solid #F1F5F9;
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  /* === Toast 提示（静态展示） === */
+  .toast-demo {
+    position: fixed;
+    top: 70px;
+    right: 24px;
+    background: #fff;
+    border-radius: 8px;
+    padding: 12px 16px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.12);
+    display: none;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    z-index: 300;
+    border-left: 3px solid #10B981;
+  }
+  .toast-demo.show { display:flex; }
+  .toast-demo svg { width:18px;height:18px;fill:#10B981;flex-shrink:0; }
+
+  /* === 分割线标题 === */
+  .section-divider {
+    font-size: 13px;
+    font-weight: 500;
+    color: #64748B;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #F1F5F9;
+    margin-bottom: 20px;
+  }
+
+  /* === 响应式 === */
+  @media (max-width:767px) {
+    .sidebar { transform:translateX(-100%); }
+    .sidebar.open { transform:translateX(0); }
+    .main { margin-left:0; }
+    .menu-btn { display:flex; }
+    .content { padding:16px;max-width:100%; }
+    .form-row { grid-template-columns:1fr; }
+    .form-input { max-width:100%; }
+    .input-suffix .form-input { max-width:140px; }
+  }
+  .overlay { display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:99; }
+  .overlay.show { display:block; }
+</style>
+</head>
+<body>
+
+<div class="overlay" id="overlay" onclick="toggleSidebar()"></div>
+
+<!-- Toast 提示 -->
+<div class="toast-demo" id="toast">
+  <svg viewBox="0 0 24 24"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+  <span>设置已保存</span>
+</div>
+
+<!-- 侧边栏 -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <div class="icon"><svg viewBox="0 0 24 24"><path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg></div>
+    <span>车牌管理系统</span>
+  </div>
+  <nav class="sidebar-nav">
+    <a class="nav-item" href="dashboard.html"><svg viewBox="0 0 24 24"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>统计看板</a>
+    <a class="nav-item" href="plates.html"><svg viewBox="0 0 24 24"><path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>车牌管理</a>
+    <a class="nav-item" href="records.html"><svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>进出记录</a>
+    <a class="nav-item active"><svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>系统设置</a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="user-info">
+      <div class="avatar">管</div>
+      <div><div class="user-name">管理员</div><a class="logout" href="login.html">退出登录</a></div>
+    </div>
+  </div>
+</aside>
+
+<!-- 主内容 -->
+<div class="main">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="menu-btn" onclick="toggleSidebar()"><svg viewBox="0 0 24 24"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg></button>
+      <h1>系统设置</h1>
+    </div>
+  </header>
+
+  <div class="content">
+    <!-- 基础设置 -->
+    <div class="setting-card">
+      <div class="setting-card-header">
+        <div class="card-icon blue">
+          <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+        </div>
+        <div>
+          <h3>基础设置</h3>
+          <p>配置停车场基本参数</p>
+        </div>
+      </div>
+      <div class="setting-card-body">
+        <div class="form-group">
+          <label class="form-label">车位总数 <span class="required">*</span></label>
+          <div class="input-suffix">
+            <input type="number" class="form-input" value="200" min="1">
+            <span class="suffix">个</span>
+          </div>
+          <div class="form-hint">修改后即时生效，影响车位占用率计算</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">免费时长</label>
+          <div class="input-suffix">
+            <input type="number" class="form-input" value="15" min="0">
+            <span class="suffix">分钟</span>
+          </div>
+          <div class="form-hint">停车不超过此时长免费放行，默认 15 分钟</div>
+        </div>
+      </div>
+      <div class="setting-card-footer">
+        <button class="btn btn-primary" onclick="showToast()">保存设置</button>
+      </div>
+    </div>
+
+    <!-- 收费标准 -->
+    <div class="setting-card">
+      <div class="setting-card-header">
+        <div class="card-icon green">
+          <svg viewBox="0 0 24 24"><path d="M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z"/></svg>
+        </div>
+        <div>
+          <h3>收费标准</h3>
+          <p>设置月租和临时停车费用</p>
+        </div>
+      </div>
+      <div class="setting-card-body">
+        <div class="section-divider">月租收费标准</div>
+        <div class="form-group">
+          <label class="form-label">月租费用</label>
+          <div class="input-suffix">
+            <input type="number" class="form-input" value="200" min="0" step="10">
+            <span class="suffix">元/月</span>
+          </div>
+        </div>
+
+        <div class="section-divider" style="margin-top:28px;">临时停车收费标准</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">首小时费率</label>
+            <div class="input-suffix">
+              <input type="number" class="form-input" value="5" min="0" step="1">
+              <span class="suffix">元</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">后续每小时费率</label>
+            <div class="input-suffix">
+              <input type="number" class="form-input" value="3" min="0" step="1">
+              <span class="suffix">元/小时</span>
+            </div>
+          </div>
+        </div>
+        <div class="form-hint" style="margin-top:12px;">
+          计费规则：首小时 <strong>5 元</strong>，之后每小时 <strong>3 元</strong>，不足一小时按一小时计算。免费时长内不收费。
+        </div>
+      </div>
+      <div class="setting-card-footer">
+        <button class="btn btn-primary" onclick="showToast()">保存设置</button>
+      </div>
+    </div>
+
+    <!-- 账号安全 -->
+    <div class="setting-card">
+      <div class="setting-card-header">
+        <div class="card-icon amber">
+          <svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
+        </div>
+        <div>
+          <h3>账号安全</h3>
+          <p>修改管理员登录密码</p>
+        </div>
+      </div>
+      <div class="setting-card-body">
+        <div class="form-group">
+          <label class="form-label">当前密码 <span class="required">*</span></label>
+          <input type="password" class="form-input" placeholder="请输入当前密码">
+        </div>
+        <div class="form-group">
+          <label class="form-label">新密码 <span class="required">*</span></label>
+          <input type="password" class="form-input" placeholder="请输入新密码（不少于6位）">
+          <div class="form-hint">密码长度不少于 6 位，建议包含字母和数字</div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">确认新密码 <span class="required">*</span></label>
+          <input type="password" class="form-input" placeholder="请再次输入新密码">
+        </div>
+      </div>
+      <div class="setting-card-footer">
+        <button class="btn btn-primary" onclick="showToast()">修改密码</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('overlay').classList.toggle('show');
+}
+function showToast() {
+  const t = document.getElementById('toast');
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>车牌管理系统 - 原型导航</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: linear-gradient(135deg, #EFF6FF 0%, #DBEAFE 50%, #BFDBFE 100%);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .container {
+    max-width: 800px;
+    width: 100%;
+  }
+  .header {
+    text-align: center;
+    margin-bottom: 48px;
+  }
+  .logo {
+    width: 64px;
+    height: 64px;
+    background: #2563EB;
+    border-radius: 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 16px;
+  }
+  .logo svg { width: 36px; height: 36px; fill: white; }
+  .header h1 {
+    font-size: 28px;
+    font-weight: 700;
+    color: #0F172A;
+    margin-bottom: 8px;
+  }
+  .header p {
+    font-size: 15px;
+    color: #64748B;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+  }
+  @media (max-width: 767px) {
+    .grid { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: #fff;
+    border-radius: 12px;
+    padding: 28px 24px;
+    text-align: center;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    transition: all 0.2s;
+    text-decoration: none;
+    display: block;
+    border: 2px solid transparent;
+  }
+  .card:hover {
+    box-shadow: 0 8px 24px rgba(37,99,235,0.15);
+    border-color: #2563EB;
+    transform: translateY(-2px);
+  }
+  .card-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 16px;
+  }
+  .card-icon svg { width: 24px; height: 24px; }
+  .card-icon.blue { background: #EFF6FF; }
+  .card-icon.blue svg { fill: #2563EB; }
+  .card-icon.green { background: #D1FAE5; }
+  .card-icon.green svg { fill: #059669; }
+  .card-icon.amber { background: #FEF3C7; }
+  .card-icon.amber svg { fill: #D97706; }
+  .card-icon.purple { background: #EDE9FE; }
+  .card-icon.purple svg { fill: #7C3AED; }
+  .card-icon.rose { background: #FCE7F3; }
+  .card-icon.rose svg { fill: #DB2777; }
+  .card h3 {
+    font-size: 16px;
+    font-weight: 600;
+    color: #0F172A;
+    margin-bottom: 6px;
+  }
+  .card p {
+    font-size: 13px;
+    color: #64748B;
+    line-height: 1.5;
+  }
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    font-weight: 500;
+    margin-top: 10px;
+  }
+  .badge.must { background: #DBEAFE; color: #1E40AF; }
+  .badge.should { background: #FEF3C7; color: #92400E; }
+  .footer {
+    text-align: center;
+    margin-top: 48px;
+    color: #94A3B8;
+    font-size: 13px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="logo">
+      <svg viewBox="0 0 24 24"><path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>
+    </div>
+    <h1>车牌管理系统</h1>
+    <p>v0.1.0 UI 原型导航 -- 点击卡片查看对应页面</p>
+  </div>
+
+  <div class="grid">
+    <a class="card" href="login.html">
+      <div class="card-icon blue">
+        <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+      </div>
+      <h3>登录页</h3>
+      <p>管理员登录与退出</p>
+      <span class="badge must">Must</span>
+    </a>
+
+    <a class="card" href="dashboard.html">
+      <div class="card-icon green">
+        <svg viewBox="0 0 24 24"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
+      </div>
+      <h3>统计看板</h3>
+      <p>实时车位、高峰分析、收入统计</p>
+      <span class="badge must">Must</span>
+    </a>
+
+    <a class="card" href="plates.html">
+      <div class="card-icon amber">
+        <svg viewBox="0 0 24 24"><path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>
+      </div>
+      <h3>车牌管理</h3>
+      <p>车牌 CRUD、搜索、分类管理</p>
+      <span class="badge must">Must</span>
+    </a>
+
+    <a class="card" href="records.html">
+      <div class="card-icon purple">
+        <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-5 14H7v-2h7v2zm3-4H7v-2h10v2zm0-4H7V7h10v2z"/></svg>
+      </div>
+      <h3>进出记录</h3>
+      <p>登记进出、筛选查询、导出 CSV</p>
+      <span class="badge must">Must</span>
+    </a>
+
+    <a class="card" href="settings.html">
+      <div class="card-icon rose">
+        <svg viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.07.62-.07.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+      </div>
+      <h3>系统设置</h3>
+      <p>车位配置、收费标准、密码管理</p>
+      <span class="badge must">Must</span>
+    </a>
+  </div>
+
+  <div class="footer">
+    车牌管理系统 v0.1.0 &middot; UI 原型 &middot; 2026-04-02
+  </div>
+</div>
+</body>
+</html>
