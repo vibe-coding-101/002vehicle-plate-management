@@ -119,3 +119,6 @@ npm start
 ## 9. 变更记录
 
 - [2026-04-02] [新增] 完成全部 19 个 API 接口实现，包含认证、车牌管理、进出记录、统计看板、系统设置五大模块
+- [2026-04-05] [修复] B001 - SQLite datetime 时区丢失导致出场/统计接口崩溃：新增 `ensure_aware()` 辅助函数，在 records_service 和 stats_service 的 datetime 运算前补上 UTC 时区
+- [2026-04-05] [修复] B002 - 登录接口不返回 forceChangePassword 字段：在 auth_service.login 返回值中增加 forceChangePassword
+- [2026-04-05] [修复] B003 - 未实现 forceChangePassword 拦截中间件：新增 `require_password_changed` 依赖函数，在 plates/records/settings/stats 路由及 auth/me 中应用，force_change_pwd=True 时只允许访问 PUT /auth/password

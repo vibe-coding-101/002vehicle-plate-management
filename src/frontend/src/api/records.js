@@ -15,6 +15,11 @@ export function exitRecordApi(id, data) {
   return request.put(`/records/${id}/exit`, data)
 }
 
+// 按车牌登记出场
+export function exitRecordByPlateApi(data) {
+  return request.post('/records/exit', data)
+}
+
 // 导出进出记录 CSV
 export function exportRecordsApi(params) {
   return request.get('/records/export', {

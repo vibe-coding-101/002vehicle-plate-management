@@ -44,3 +44,10 @@ logs/
 # 缓存
 .cache/
 .parcel-cache/
+
+# Python
+__pycache__/
+*.pyc
+
+# 测试
+.pytest_cache

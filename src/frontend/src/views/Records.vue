@@ -37,6 +37,9 @@
           <el-icon><Download /></el-icon>
           导出 CSV
         </el-button>
+        <el-button type="warning" plain @click="openExitDialog">
+          登记出场
+        </el-button>
         <el-button type="primary" @click="openEntryDialog">
           <el-icon><Plus /></el-icon>
           登记进场
@@ -90,18 +93,6 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="100" fixed="right">
-          <template #default="{ row }">
-            <el-button
-              v-if="row.status === 'in'"
-              link
-              type="success"
-              size="small"
-              @click="openExitDialog(row)"
-            >登记出场</el-button>
-            <span v-else>-</span>
-          </template>
-        </el-table-column>
       </el-table>
 
       <div class="pagination">
@@ -150,6 +141,18 @@
     <!-- 登记出场弹窗 -->
     <el-dialog v-model="exitDialogVisible" title="登记出场" width="480px" destroy-on-close>
       <el-form label-width="80px">
+        <el-form-item label="车牌号">
+          <div class="exit-query">
+            <el-input
+              v-model="exitForm.plateNumber"
+              placeholder="请输入车牌号，如：京A12345"
+              @input="handleExitPlateInput"
+            />
+            <el-button :disabled="!exitForm.plateNumber.trim()" @click="loadActiveRecord">
+              查询在场记录
+            </el-button>
+          </div>
+        </el-form-item>
         <el-form-item label="出场时间">
           <el-date-picker
             v-model="exitForm.exitTime"
@@ -159,7 +162,7 @@
           />
         </el-form-item>
       </el-form>
-      <div class="exit-info">
+      <div v-if="exitForm.entryTime" class="exit-info">
         <div class="info-row">
           <span class="info-label">车牌号</span>
           <span class="info-value">{{ exitForm.plateNumber }}</span>
@@ -173,6 +176,9 @@
           <span class="info-value">{{ formatTime(exitForm.entryTime) }}</span>
         </div>
       </div>
+      <div v-else class="exit-empty">
+        请输入车牌号并查询在场记录
+      </div>
       <template #footer>
         <el-button @click="exitDialogVisible = false">取消</el-button>
         <el-button type="primary" :loading="submitting" @click="handleExit">确认出场</el-button>
@@ -185,7 +191,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { Download, Plus } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getRecordsApi, createRecordApi, exitRecordApi, exportRecordsApi, checkInStatusApi } from '../api/records'
+import { getRecordsApi, createRecordApi, exitRecordByPlateApi, exportRecordsApi, checkInStatusApi } from '../api/records'
 import { searchPlatesApi } from '../api/plates'
 
 const loading = ref(false)
@@ -214,11 +220,11 @@ const entryForm = reactive({
 // 出场弹窗
 const exitDialogVisible = ref(false)
 const exitForm = reactive({
-  id: null,
   plateNumber: '',
   vehicleType: '',
   entryTime: '',
-  exitTime: null
+  exitTime: null,
+  checkedPlateNumber: ''
 })
 
 function vehicleTypeLabel(type) {
@@ -244,6 +250,10 @@ function formatDuration(minutes) {
   const m = minutes % 60
   if (h > 0) return `${h}小时${m > 0 ? m + '分' : ''}`
   return `${m}分钟`
+}
+
+function normalizePlateNumber(value) {
+  return value?.trim().toUpperCase() || ''
 }
 
 function resetFilters() {
@@ -317,7 +327,7 @@ async function handleEntry() {
 
   submitting.value = true
   try {
-    const data = { plateNumber: entryForm.plateNumber.trim().toUpperCase() }
+    const data = { plateNumber: normalizePlateNumber(entryForm.plateNumber) }
     if (entryForm.entryTime) {
       data.entryTime = new Date(entryForm.entryTime).toISOString()
     }
@@ -343,27 +353,80 @@ async function handleEntry() {
   submitting.value = false
 }
 
-function openExitDialog(row) {
-  exitForm.id = row.id
-  exitForm.plateNumber = row.plateNumber
-  exitForm.vehicleType = row.vehicleType
-  exitForm.entryTime = row.entryTime
+function resetExitForm() {
+  exitForm.plateNumber = ''
+  exitForm.vehicleType = ''
+  exitForm.entryTime = ''
   exitForm.exitTime = null
+  exitForm.checkedPlateNumber = ''
+}
+
+function openExitDialog() {
+  resetExitForm()
   exitDialogVisible.value = true
 }
 
+function handleExitPlateInput(value) {
+  const normalizedValue = normalizePlateNumber(value)
+  if (normalizedValue !== exitForm.checkedPlateNumber) {
+    exitForm.vehicleType = ''
+    exitForm.entryTime = ''
+    exitForm.checkedPlateNumber = ''
+  }
+}
+
+async function loadActiveRecord() {
+  const plateNumber = normalizePlateNumber(exitForm.plateNumber)
+  if (!plateNumber) {
+    ElMessage.warning('请输入车牌号')
+    return false
+  }
+
+  exitForm.plateNumber = plateNumber
+
+  try {
+    const res = await checkInStatusApi({ plateNumber })
+    if (!res.data.hasActiveRecord || !res.data.record) {
+      exitForm.vehicleType = ''
+      exitForm.entryTime = ''
+      exitForm.checkedPlateNumber = ''
+      ElMessage.warning('该车牌当前无在场记录')
+      return false
+    }
+
+    exitForm.vehicleType = res.data.record.vehicleType
+    exitForm.entryTime = res.data.record.entryTime
+    exitForm.checkedPlateNumber = plateNumber
+    return true
+  } catch {
+    return false
+  }
+}
+
 async function handleExit() {
+  const plateNumber = normalizePlateNumber(exitForm.plateNumber)
+  if (!plateNumber) {
+    ElMessage.warning('请输入车牌号')
+    return
+  }
+
+  if (plateNumber !== exitForm.checkedPlateNumber) {
+    const loaded = await loadActiveRecord()
+    if (!loaded) return
+  }
+
   submitting.value = true
   try {
-    const data = {}
+    const data = { plateNumber }
     if (exitForm.exitTime) {
       data.exitTime = new Date(exitForm.exitTime).toISOString()
     }
-    const res = await exitRecordApi(exitForm.id, data)
+    const res = await exitRecordByPlateApi(data)
     const result = res.data
     const feeText = result.fee != null ? `，费用 ${result.fee.toFixed(2)} 元` : ''
     ElMessage.success(`出场登记成功${feeText}`)
     exitDialogVisible.value = false
+    resetExitForm()
     fetchList()
   } catch { /* handled */ }
   submitting.value = false
@@ -474,11 +537,27 @@ onMounted(() => fetchList())
   color: #64748B;
 }
 
+.exit-query {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+}
+
 .exit-info {
   margin-top: 16px;
   padding: 16px;
   background: #F8FAFC;
   border-radius: 8px;
+}
+
+.exit-empty {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px dashed #CBD5E1;
+  border-radius: 8px;
+  color: #64748B;
+  font-size: 13px;
+  text-align: center;
 }
 
 .info-row {
@@ -509,6 +588,10 @@ onMounted(() => fetchList())
 
   .toolbar-right {
     justify-content: flex-start;
+  }
+
+  .exit-query {
+    flex-direction: column;
   }
 }
 </style>

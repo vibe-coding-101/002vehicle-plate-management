@@ -349,3 +349,145 @@ P0 级安全要求全部满足，无高风险和中风险漏洞。4 个低风险
 | A08 - Software/Data Integrity | 通过 | npm 依赖使用锁版本；计费逻辑有 exitTime >= entryTime 服务端校验 |
 | A09 - Logging Failures | 低风险 | P1 要求的审计日志未实现，登录成功/失败无持久化日志。MVP 阶段可接受 |
 | A10 - SSRF | 不适用 | 系统无外部 URL 请求功能 |
+
+---
+
+## 7. v0.2.0 Bug 修复安全审计（增补）
+
+**审计日期**: 2026-04-05
+**审计人**: 小虾米（安全工程师）
+**审计范围**: B001 / B002 / B003 修复涉及的全部代码
+
+---
+
+### 7.1 审计范围
+
+| Bug ID | 修复描述 | 涉及文件 |
+|--------|----------|----------|
+| B001 | SQLite datetime 时区丢失 | `app/core/dates.py`、`app/services/records_service.py`、`app/services/stats_service.py` |
+| B002 | 登录接口缺少 forceChangePassword 字段 | `app/services/auth_service.py` |
+| B003 | 缺少 forceChangePassword 拦截中间件 | `app/dependencies/auth.py`、`app/api/auth.py`、`app/api/plates.py`、`app/api/records.py`、`app/api/settings.py`、`app/api/stats.py` |
+
+### 7.2 B001 审计 — ensure_aware() 时区修复
+
+**审计结论**: 通过，无安全风险。
+
+| 检查项 | 结果 | 说明 |
+|--------|------|------|
+| 函数逻辑正确性 | PASS | `dt.tzinfo is None` 时通过 `replace(tzinfo=UTC)` 补上时区，aware 时原样返回，逻辑简洁正确 |
+| 时区假设合理性 | PASS | SQLite 存储的 naive datetime 均为 UTC（由 `utcnow()` 和 `parse_datetime()` 写入），补 UTC 时区符合实际 |
+| 使用点完整性 | PASS | `records_service.py:221`（exit 流程计算时长）和 `stats_service.py:47-48`（peak_hours 小时提取）均已使用 |
+| 遗漏点检查 | INFO | `format_datetime()` 内部调用 `astimezone(UTC)` 已自动处理 naive datetime 会抛异常的情况，但该函数仅用于已通过 `ensure_aware()` 处理后的值或直接来自 `utcnow()` 的值，无实际风险 |
+
+**代码审查详情**:
+
+1. `ensure_aware()` 实现简洁，仅做一件事：naive datetime 补 UTC。无分支复杂度，无副作用。
+2. `records_service.py:221` — `_apply_exit_to_record()` 中 `entry_time_aware = ensure_aware(record.entry_time)` 正确处理了从数据库读回的 naive datetime，后续时长计算和比较均基于 aware datetime，消除了 naive/aware 混用导致的时区漂移风险。
+3. `stats_service.py:47-48` — `peak_hours()` 中 `ensure_aware(row.entry_time)` 确保小时提取不受本地时区影响。
+4. `format_datetime()` 调用 `astimezone(UTC)` 时若传入 naive datetime 会抛 `ValueError`，但所有调用链均已确保传入的是 aware datetime（要么来自 `utcnow()`，要么经过 `ensure_aware()`），不存在运行时异常风险。
+
+### 7.3 B002 审计 — login 返回值增加 forceChangePassword
+
+**审计结论**: 通过，设计安全。
+
+| 检查项 | 结果 | 说明 |
+|--------|------|------|
+| 返回字段合理性 | PASS | `forceChangePassword` 是布尔标记，指导前端是否跳转改密页，非敏感数据 |
+| JWT Payload 检查 | PASS | `auth_service.py:23` 传入 `build_token()` 的 payload 为 `{"id": admin.id, "username": admin.username}`，JWT 中不含 `forceChangePassword`。这是正确的，因为 `forceChange_pwd` 状态可能在使用 Token 期间被修改（如管理员改密后设为 False），不应固定在 Token 中 |
+| 拦截机制一致性 | PASS | 后端 `require_password_changed` 每次查库读取最新 `force_change_pwd` 状态，不依赖 Token 或前端传参，不可伪造绕过 |
+| 信息泄露检查 | PASS | `forceChangePassword: true` 仅告知前端需要改密，不泄露密码、哈希或其他管理信息 |
+
+**安全设计评价**: v0.2.0 的 `forceChangePassword` 方案比 v0.1.0（Node.js 版）更安全。v0.1.0 将 `forceChangePassword` 嵌入 JWT Payload，意味着签发 Token 后该状态被固化，直到 Token 过期才能刷新。v0.2.0 改为每次查库验证，实时生效。
+
+### 7.4 B003 审计 — require_password_changed 拦截中间件
+
+**审计结论**: 通过，覆盖完整，无绕过途径。
+
+#### 7.4.1 路由保护覆盖矩阵
+
+| 路由 | 前缀级依赖 | 函数级依赖 | force_change_pwd 保护 | 状态 |
+|------|-----------|-----------|----------------------|------|
+| `POST /auth/login` | 无 | 无 | 不需要（公开接口） | PASS |
+| `GET /auth/me` | 无 | `require_password_changed` | 受保护 | PASS |
+| `PUT /auth/password` | 无 | `get_current_user`（**故意排除**） | 正确排除，允许改密 | PASS |
+| `GET /plates/*` (6条) | `Depends(require_password_changed)` | — | 受保护 | PASS |
+| `GET /records/*` (6条) | `Depends(require_password_changed)` | — | 受保护 | PASS |
+| `GET /stats/*` (3条) | `Depends(require_password_changed)` | — | 受保护 | PASS |
+| `GET/PUT /settings` (2条) | `Depends(require_password_changed)` | — | 受保护 | PASS |
+| `GET /health` | 无 | 无 | 不需要（健康检查） | PASS |
+
+#### 7.4.2 绕过分析
+
+| 绕过方式 | 是否可行 | 说明 |
+|----------|---------|------|
+| 伪造请求参数 `forceChangePassword=false` | 不可行 | 中间件直接查数据库 `Admin.force_change_pwd` 字段，不读取请求参数 |
+| 篡改 JWT Token 中的字段 | 不可行 | JWT Payload 中不含 `forceChangePassword` 字段，且签名保护不可篡改 |
+| 直接访问未保护端点 | 不可行 | 除 `POST /auth/login`（公开）、`PUT /auth/password`（允许改密）、`GET /health`（健康检查）外，所有端点均受保护 |
+| Token 过期后重新登录绕过 | 不可行 | 登录成功后返回 `forceChangePassword: true`，前端应引导改密；后端后续请求仍会拦截 |
+
+#### 7.4.3 中间件实现审查
+
+```python
+# app/dependencies/auth.py:20-28
+def require_password_changed(user, db):
+    admin = db.execute(select(Admin).where(Admin.id == user["id"])).scalar_one_or_none()
+    if admin and admin.force_change_pwd:
+        raise APIError(403, "请先修改初始密码")
+    return user
+```
+
+| 检查项 | 结果 | 说明 |
+|--------|------|------|
+| admin 为 None 时处理 | PASS | `if admin and admin.force_change_pwd` 短路求值，admin 为 None 时不拦截。这是合理的：如果 `get_current_user` 已通过 JWT 验证返回合法 user，但 admin 被删除（极端情况），不应 403 而应放行给后续业务逻辑处理 |
+| 错误响应安全性 | PASS | 返回 403 状态码 + 通用提示 "请先修改初始密码"，不泄露内部信息 |
+| 数据库查询安全性 | PASS | 使用 SQLAlchemy ORM 参数化查询，`Admin.id == user["id"]` 不会产生 SQL 注入 |
+| 性能影响 | INFO | 每个受保护请求额外执行一次数据库查询。当前单用户系统无性能问题，多用户场景可考虑缓存 |
+
+### 7.5 通用安全检查
+
+| 检查项 | 结果 | 说明 |
+|--------|------|------|
+| SQL 注入 | PASS | 新增代码全部使用 SQLAlchemy ORM / Core 参数化查询，无字符串拼接 SQL |
+| 信息泄露 | PASS | 错误消息均为通用提示，不暴露堆栈、表结构或内部状态 |
+| 认证绕过 | PASS | `get_current_user` 验证 JWT 签名和过期时间，`require_password_changed` 在其基础上增加强制改密检查，形成两层防护 |
+| 错误处理 | PASS | `ensure_aware()` 无显式错误处理，但输入类型由 SQLAlchemy 模型约束保证（`DateTime` 列），不会出现非法输入 |
+| 密码安全 | PASS | v0.2.0 使用 PBKDF2-SHA256（600k iterations）替代 v0.1.0 的 bcrypt，安全性相当 |
+| 默认账号安全 | PASS | `init_db.py:29` 默认创建 admin 账号，`force_change_pwd=False`。建议后续版本改为 `True`，强制首次登录改密 |
+
+### 7.6 发现的问题
+
+#### V005 — 默认管理员账号未强制首次改密
+
+- **风险等级**: 低
+- **位置**: `app/db/init_db.py:29`
+- **类型**: 安全配置
+- **描述**: 数据库初始化时创建的默认 admin 账号 `force_change_pwd=False`，意味着使用默认密码登录后不会被要求修改密码。如果默认密码未在部署时更改，存在被猜解风险。
+- **修复建议**: 将 `init_db.py:29` 的 `force_change_pwd=False` 改为 `force_change_pwd=True`，确保首次登录必须改密。
+
+#### V006 — JWT Token 中不包含 forceChangePassword，前端依赖 login response
+
+- **风险等级**: 信息（非漏洞）
+- **位置**: `app/services/auth_service.py:23-24`
+- **类型**: 安全设计说明
+- **描述**: `forceChangePassword` 仅在 `POST /auth/login` 的响应中返回，未写入 JWT Token。如果前端在 Token 有效期内刷新页面，需从其他途径获取该状态（如调用 `GET /auth/me` 并扩展返回该字段，或在前端本地缓存）。当前 `GET /auth/me` 不返回 `forceChangePassword`，前端可能丢失该状态导致无法正确引导改密。
+- **影响**: 此为功能性缺陷而非安全漏洞，因为后端 `require_password_changed` 中间件始终拦截，前端即使不引导改密，API 调用也会返回 403。
+- **修复建议**: 在 `GET /auth/me` 返回值中增加 `forceChangePassword` 字段，确保前端刷新后仍能获取该状态。
+
+### 7.7 审计结论
+
+| 类别 | 数量 |
+|------|------|
+| 高风险 | 0 |
+| 中风险 | 0 |
+| 低风险 | 1 (V005) |
+| 信息性 | 1 (V006) |
+
+**上线建议**: **可上线**。
+
+B001/B002/B003 三个 bug 修复均通过安全审计，无高风险和中风险问题。具体评价：
+
+- **B001 (ensure_aware)**: 修复正确、完整，无安全风险。所有从数据库读回 datetime 并用于计算/比较的地方均已覆盖。
+- **B002 (forceChangePassword 返回)**: 设计比 v0.1.0 更安全。不在 JWT 中固化状态，而是在 login response 中告知前端、后端中间件实时查库验证，两套机制互补。
+- **B003 (require_password_changed 拦截)**: 覆盖所有需要保护的路由，login 和 change password 正确排除，无绕过途径。
+
+唯一发现的 V005（默认账号未强制改密）为低风险，建议后续版本修复。
