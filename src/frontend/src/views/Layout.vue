@@ -51,6 +51,9 @@
           <h1>{{ pageTitle }}</h1>
         </div>
         <div class="topbar-right">
+          <el-tag :type="isAdmin ? '' : 'info'" size="small" effect="plain">
+            {{ isAdmin ? '管理员' : '普通用户' }}
+          </el-tag>
           <span class="user-badge">{{ username }}</span>
         </div>
       </header>
@@ -65,24 +68,35 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { Van, Expand, DataBoard, Tickets, Document, Setting } from '@element-plus/icons-vue'
+import { Van, Expand, DataBoard, Tickets, Document, Setting, User, Key } from '@element-plus/icons-vue'
 import { useAuth } from '../composables/useAuth'
 
 const route = useRoute()
-const { user, fetchUser, logout } = useAuth()
+const { user, fetchUser, logout, isAdmin } = useAuth()
 
 const sidebarVisible = ref(false)
 
-const username = computed(() => user.value?.username || '管理员')
+const username = computed(() => user.value?.username || '')
 const currentPath = computed(() => route.path)
 const pageTitle = computed(() => route.meta?.title || '')
 
-const navItems = [
-  { path: '/dashboard', label: '统计看板', icon: DataBoard },
-  { path: '/plates', label: '车牌管理', icon: Tickets },
-  { path: '/records', label: '进出记录', icon: Document },
-  { path: '/settings', label: '系统设置', icon: Setting }
-]
+const navItems = computed(() => {
+  if (isAdmin.value) {
+    return [
+      { path: '/dashboard', label: '统计看板', icon: DataBoard },
+      { path: '/plates', label: '车牌管理', icon: Tickets },
+      { path: '/records', label: '进出记录', icon: Document },
+      { path: '/users', label: '用户管理', icon: User },
+      { path: '/settings', label: '系统设置', icon: Setting },
+      { path: '/account', label: '账号设置', icon: Key }
+    ]
+  }
+  return [
+    { path: '/plates', label: '车牌管理', icon: Tickets },
+    { path: '/records', label: '进出记录', icon: Document },
+    { path: '/account', label: '账号设置', icon: Key }
+  ]
+})
 
 function handleLogout() {
   logout()

@@ -32,10 +32,22 @@ const routes = [
         meta: { title: '进出记录' }
       },
       {
+        path: 'users',
+        name: 'Users',
+        component: () => import('../views/Users.vue'),
+        meta: { title: '用户管理', requireAdmin: true }
+      },
+      {
         path: 'settings',
         name: 'Settings',
         component: () => import('../views/Settings.vue'),
         meta: { title: '系统设置' }
+      },
+      {
+        path: 'account',
+        name: 'Account',
+        component: () => import('../views/Account.vue'),
+        meta: { title: '账号设置' }
       }
     ]
   }
@@ -47,11 +59,15 @@ const router = createRouter({
 })
 
 router.beforeEach((to, from, next) => {
-  const token = localStorage.getItem('token')
+  const token = sessionStorage.getItem('token')
+  const role = sessionStorage.getItem('role')
+
   if (to.meta.requiresAuth !== false && !token) {
     next('/login')
   } else if (to.path === '/login' && token) {
-    next('/dashboard')
+    next(role === 'admin' ? '/dashboard' : '/plates')
+  } else if (to.meta.requireAdmin && role !== 'admin') {
+    next('/plates')
   } else {
     next()
   }

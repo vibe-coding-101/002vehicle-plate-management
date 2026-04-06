@@ -5,16 +5,24 @@ WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
-# 先复制依赖声明，利用 Docker 缓存
-COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+# ── pip 源 ──────────────────────────────────────────────────────
+RUN pip config set global.index-url https://mirrors.aliyun.com/pypi/simple/ \
+ && pip config set global.trusted-host mirrors.aliyun.com
 
-# 复制应用代码
+
+# ── 安装 uv，同时给 uv 设置 index ───────────────────────────────
+RUN python -m pip install --no-cache-dir uv==0.9.11
+
+# ── uv 源：写入项目级配置（优先级最高）────────────────────────────
+ENV UV_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
+ENV UV_DEFAULT_INDEX=https://mirrors.aliyun.com/pypi/simple/
+
+
+COPY pyproject.toml uv.lock ./
+RUN uv sync --no-dev --frozen
+
 COPY . .
 
-# 暴露端口
 EXPOSE 3000
-
-# 生产环境启动
 ENV NODE_ENV=production
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "3000"]
+CMD ["uv", "run", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "3000"]

@@ -13,7 +13,7 @@ const request = axios.create({
 // 请求拦截器：注入 token
 request.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('token')
+    const token = sessionStorage.getItem('token')
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
     }
@@ -44,9 +44,16 @@ request.interceptors.response.use(
       const msg = data?.message || '请求失败'
 
       if (status === 401) {
-        ElMessage.error('登录已过期，请重新登录')
-        localStorage.removeItem('token')
-        router.push('/login')
+        // 登录接口的 401 是用户名或密码错误，不跳转
+        const isLoginRequest = error.config?.url?.includes('/auth/login')
+        if (isLoginRequest) {
+          ElMessage.error(msg || '用户名或密码错误')
+        } else {
+          ElMessage.error('登录已过期，请重新登录')
+          sessionStorage.removeItem('token')
+          sessionStorage.removeItem('role')
+          router.push('/login')
+        }
       } else if (status === 403) {
         ElMessage.error('无权限执行此操作')
       } else {

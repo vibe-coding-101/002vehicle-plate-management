@@ -83,51 +83,18 @@
       </div>
     </div>
 
-    <!-- 账号安全 -->
-    <div class="setting-card">
-      <div class="setting-card-header">
-        <div class="card-icon amber">
-          <el-icon :size="18"><Lock /></el-icon>
-        </div>
-        <div>
-          <h3>账号安全</h3>
-          <p>修改管理员登录密码</p>
-        </div>
-      </div>
-      <div class="setting-card-body">
-        <el-form ref="pwdFormRef" :model="pwdForm" :rules="pwdRules" label-width="100px">
-          <el-form-item label="当前密码" prop="currentPassword">
-            <el-input v-model="pwdForm.currentPassword" type="password" show-password placeholder="请输入当前密码" />
-          </el-form-item>
-          <el-form-item label="新密码" prop="newPassword">
-            <el-input v-model="pwdForm.newPassword" type="password" show-password placeholder="请输入新密码（不少于6位）" />
-            <div class="form-hint">密码长度不少于 6 位，建议包含字母和数字</div>
-          </el-form-item>
-          <el-form-item label="确认新密码" prop="confirmPassword">
-            <el-input v-model="pwdForm.confirmPassword" type="password" show-password placeholder="请再次输入新密码" />
-          </el-form-item>
-        </el-form>
-      </div>
-      <div class="setting-card-footer">
-        <el-button type="primary" :loading="savingPwd" @click="changePassword">修改密码</el-button>
-      </div>
-    </div>
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
-import { Notebook, Money, Lock } from '@element-plus/icons-vue'
+import { Notebook, Money } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { getSettingsApi, updateSettingsApi } from '../api/settings'
-import { useAuth } from '../composables/useAuth'
-
-const { changePassword: changePasswordApi } = useAuth()
 
 const loading = ref(false)
 const savingBasic = ref(false)
 const savingFee = ref(false)
-const savingPwd = ref(false)
 
 const basicForm = reactive({
   totalSpots: 100,
@@ -139,33 +106,6 @@ const feeForm = reactive({
   tempFirstHourRate: 5,
   tempAddonHourRate: 3
 })
-
-const pwdFormRef = ref(null)
-const pwdForm = reactive({
-  currentPassword: '',
-  newPassword: '',
-  confirmPassword: ''
-})
-
-const validateConfirm = (rule, value, callback) => {
-  if (value !== pwdForm.newPassword) {
-    callback(new Error('两次输入的密码不一致'))
-  } else {
-    callback()
-  }
-}
-
-const pwdRules = {
-  currentPassword: [{ required: true, message: '请输入当前密码', trigger: 'blur' }],
-  newPassword: [
-    { required: true, message: '请输入新密码', trigger: 'blur' },
-    { min: 6, message: '密码不少于6位', trigger: 'blur' }
-  ],
-  confirmPassword: [
-    { required: true, message: '请再次输入新密码', trigger: 'blur' },
-    { validator: validateConfirm, trigger: 'blur' }
-  ]
-}
 
 async function fetchSettings() {
   loading.value = true
@@ -204,25 +144,6 @@ async function saveFee() {
     ElMessage.success('设置已保存')
   } catch { /* handled */ }
   savingFee.value = false
-}
-
-async function changePassword() {
-  const valid = await pwdFormRef.value?.validate().catch(() => false)
-  if (!valid) return
-
-  savingPwd.value = true
-  try {
-    await changePasswordApi(
-      pwdForm.currentPassword,
-      pwdForm.newPassword,
-      pwdForm.confirmPassword
-    )
-    ElMessage.success('密码修改成功')
-    pwdForm.currentPassword = ''
-    pwdForm.newPassword = ''
-    pwdForm.confirmPassword = ''
-  } catch { /* handled */ }
-  savingPwd.value = false
 }
 
 onMounted(() => fetchSettings())

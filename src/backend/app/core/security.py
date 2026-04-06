@@ -56,7 +56,11 @@ def build_token(payload: dict) -> tuple[str, int]:
     settings = get_settings()
     expires_delta = _parse_expiry(settings.jwt_expires_in)
     expires_at = datetime.now(UTC) + expires_delta
-    token = jwt.encode({**payload, "exp": expires_at}, settings.jwt_secret, algorithm="HS256")
+    # 确保 payload 包含 role 字段，默认 "user"
+    token_payload = {**payload, "exp": expires_at}
+    if "role" not in token_payload:
+        token_payload["role"] = "user"
+    token = jwt.encode(token_payload, settings.jwt_secret, algorithm="HS256")
     return token, int(expires_delta.total_seconds())
 
 

@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import APIError
 from app.core.security import build_token, password_to_hash, verify_password
 from app.middleware.login_limiter import check_login_limit, record_login_failure, record_login_success
-from app.models import Admin
+from app.models import User
 
 
 def login(db: Session, username: str | None, password: str | None) -> dict:
@@ -14,21 +14,26 @@ def login(db: Session, username: str | None, password: str | None) -> dict:
         raise APIError(400, "用户名和密码不能为空")
 
     check_login_limit(username)
-    admin = db.execute(select(Admin).where(Admin.username == username)).scalar_one_or_none()
-    if admin is None or not verify_password(password, admin.password_hash):
+    user = db.execute(select(User).where(User.username == username, User.deleted_at.is_(None))).scalar_one_or_none()
+    if user is None or user.deleted_at is not None or not verify_password(password, user.password_hash):
         record_login_failure(username)
         raise APIError(401, "用户名或密码错误")
 
     record_login_success(username)
-    token, expires_in = build_token({"id": admin.id, "username": admin.username})
-    return {"token": token, "expiresIn": expires_in, "forceChangePassword": admin.force_change_pwd}
+    token, expires_in = build_token({"id": user.id, "username": user.username, "role": user.role})
+    return {
+        "token": token,
+        "expiresIn": expires_in,
+        "forceChangePassword": user.force_change_password,
+        "role": user.role,
+    }
 
 
 def get_me(db: Session, user_id: int) -> dict:
-    admin = db.get(Admin, user_id)
-    if admin is None:
+    user = db.get(User, user_id)
+    if user is None or user.deleted_at is not None:
         raise APIError(404, "用户不存在")
-    return {"id": admin.id, "username": admin.username}
+    return {"id": user.id, "username": user.username, "role": user.role}
 
 
 def change_password(
@@ -45,12 +50,12 @@ def change_password(
     if new_password != confirm_password:
         raise APIError(400, "新密码与确认密码不一致")
 
-    admin = db.get(Admin, user_id)
-    if admin is None:
+    user = db.get(User, user_id)
+    if user is None or user.deleted_at is not None:
         raise APIError(404, "用户不存在")
-    if not verify_password(current_password, admin.password_hash):
-        raise APIError(401, "当前密码错误")
+    if not verify_password(current_password, user.password_hash):
+        raise APIError(400, "当前密码错误")
 
-    admin.password_hash = password_to_hash(new_password)
-    admin.force_change_pwd = False
+    user.password_hash = password_to_hash(new_password)
+    user.force_change_password = False
     db.commit()

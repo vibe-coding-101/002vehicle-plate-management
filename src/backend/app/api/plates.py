@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.core.responses import success_response
@@ -15,7 +15,7 @@ router = APIRouter(prefix="/plates", tags=["plates"], dependencies=[Depends(requ
 @router.get("/search")
 def search_plates(
     q: str | None = None,
-    limit: int = Query(default=10),
+    limit: int = 10,
     db: Session = Depends(get_db),
 ):
     return success_response(plates_service.search_plates(db, q, limit))
@@ -23,13 +23,25 @@ def search_plates(
 
 @router.get("")
 def list_plates(
-    page: int = 1,
-    pageSize: int = 20,
-    keyword: str | None = None,
-    vehicleType: str | None = None,
+    plateNumber: str | None = None,
+    ownerName: str | None = None,
+    phone: str | None = None,
+    parkingSpot: str | None = None,
+    sortBy: str | None = None,
+    sortOrder: str | None = None,
     db: Session = Depends(get_db),
 ):
-    return success_response(plates_service.list_plates(db, page, pageSize, keyword, vehicleType))
+    return success_response(
+        plates_service.list_plates(
+            db,
+            plate_number=plateNumber,
+            owner_name=ownerName,
+            phone=phone,
+            parking_spot=parkingSpot,
+            sort_by=sortBy,
+            sort_order=sortOrder,
+        )
+    )
 
 
 @router.get("/{plate_id}")
@@ -51,3 +63,9 @@ def update_plate(plate_id: int, payload: PlatePayload, db: Session = Depends(get
 def delete_plate(plate_id: int, db: Session = Depends(get_db)):
     plates_service.delete_plate(db, plate_id)
     return success_response(None, message="车牌删除成功")
+
+
+@router.post("/batch-delete")
+def batch_delete_plates(ids: list[int], db: Session = Depends(get_db)):
+    plates_service.batch_delete_plates(db, ids)
+    return success_response(None, message=f"成功删除 {len(ids)} 条车牌")

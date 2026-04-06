@@ -1,14 +1,34 @@
 <template>
   <div class="plates-page">
-    <!-- 操作栏 -->
+    <!-- 搜索区 -->
     <div class="toolbar">
       <div class="toolbar-left">
         <el-input
-          v-model="keyword"
-          placeholder="搜索车牌号或业主姓名..."
-          :prefix-icon="Search"
+          v-model="searchForm.plateNumber"
+          placeholder="车牌号"
           clearable
-          style="max-width: 320px;"
+          style="width: 150px;"
+          @input="handleSearch"
+        />
+        <el-input
+          v-model="searchForm.ownerName"
+          placeholder="业主姓名"
+          clearable
+          style="width: 140px;"
+          @input="handleSearch"
+        />
+        <el-input
+          v-model="searchForm.phone"
+          placeholder="手机号"
+          clearable
+          style="width: 140px;"
+          @input="handleSearch"
+        />
+        <el-input
+          v-model="searchForm.parkingSpot"
+          placeholder="车位号"
+          clearable
+          style="width: 120px;"
           @input="handleSearch"
         />
       </div>
@@ -16,17 +36,26 @@
         <el-icon><Plus /></el-icon>
         新增车牌
       </el-button>
+      <el-button type="danger" :disabled="!selectedRows.length" @click="handleBatchDelete">
+        <el-icon><Delete /></el-icon>
+        批量删除 ({{ selectedRows.length }})
+      </el-button>
     </div>
 
     <!-- 表格 -->
     <div class="table-card">
       <el-table
+        ref="tableRef"
         :data="tableData"
         v-loading="loading"
         stripe
         style="width: 100%"
         empty-text="暂无车牌数据，点击新增添加"
+        :row-class-name="rowClassName"
+        @sort-change="handleSortChange"
+        @selection-change="handleSelectionChange"
       >
+        <el-table-column type="selection" width="45" />
         <el-table-column type="index" label="序号" width="60" />
         <el-table-column prop="plateNumber" label="车牌号" min-width="120">
           <template #default="{ row }">
@@ -37,19 +66,15 @@
         <el-table-column prop="phone" label="联系电话" min-width="130">
           <template #default="{ row }">{{ row.phone || '-' }}</template>
         </el-table-column>
-        <el-table-column prop="vehicleType" label="车辆类型" width="100">
-          <template #default="{ row }">
-            <el-tag :type="row.vehicleType === 'monthly' ? '' : 'warning'" round size="small">
-              {{ row.vehicleType === 'monthly' ? '月租' : '临时' }}
-            </el-tag>
-          </template>
+        <el-table-column prop="parkingSpot" label="车位号" min-width="90" sortable="custom">
+          <template #default="{ row }">{{ row.parkingSpot || '-' }}</template>
         </el-table-column>
-        <el-table-column label="月租有效期" min-width="180">
+        <el-table-column label="月租有效期" min-width="180" prop="monthlyEnd" sortable="custom">
           <template #default="{ row }">
-            <template v-if="row.vehicleType === 'monthly' && row.monthlyStart">
-              {{ row.monthlyStart }} ~ {{ row.monthlyEnd }}
-            </template>
-            <template v-else>-</template>
+            <span v-if="row.monthlyEnd" :class="{ 'expiry-warn': isExpiringSoon(row.monthlyEnd) }">
+              {{ row.monthlyStart || '-' }} ~ {{ row.monthlyEnd }}
+            </span>
+            <span v-else>-</span>
           </template>
         </el-table-column>
         <el-table-column prop="remark" label="备注" min-width="120" show-overflow-tooltip>
@@ -62,18 +87,6 @@
           </template>
         </el-table-column>
       </el-table>
-
-      <div class="pagination">
-        <el-pagination
-          v-model:current-page="page"
-          v-model:page-size="pageSize"
-          :total="total"
-          :page-sizes="[10, 20, 50]"
-          layout="total, sizes, prev, pager, next"
-          @current-change="fetchList"
-          @size-change="fetchList"
-        />
-      </div>
     </div>
 
     <!-- 新增/编辑弹窗 -->
@@ -103,15 +116,12 @@
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="车辆类型" prop="vehicleType">
-              <el-radio-group v-model="form.vehicleType">
-                <el-radio value="monthly">月租</el-radio>
-                <el-radio value="temporary">临时</el-radio>
-              </el-radio-group>
+            <el-form-item label="车位号" prop="parkingSpot">
+              <el-input v-model="form.parkingSpot" :placeholder="`1 ~ ${totalSpots}`" />
             </el-form-item>
           </el-col>
         </el-row>
-        <el-row v-if="form.vehicleType === 'monthly'" :gutter="16">
+        <el-row :gutter="16">
           <el-col :span="12">
             <el-form-item label="有效期（起）" prop="monthlyStart">
               <el-date-picker
@@ -149,19 +159,29 @@
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
-import { Search, Plus } from '@element-plus/icons-vue'
+import { Plus, Delete } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { getPlatesApi, createPlateApi, updatePlateApi, deletePlateApi } from '../api/plates'
+import { getPlatesApi, createPlateApi, updatePlateApi, deletePlateApi, batchDeletePlatesApi } from '../api/plates'
+import { getSettingsApi } from '../api/settings'
 
 const PLATE_REGEX = /^[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤川青藏琼宁][A-Z][A-Z0-9]{5,6}$/
+const PHONE_REGEX = /^1[3-9]\d{9}$/
 
 const loading = ref(false)
 const submitting = ref(false)
 const tableData = ref([])
-const total = ref(0)
-const page = ref(1)
-const pageSize = ref(20)
-const keyword = ref('')
+const sortBy = ref('')
+const sortOrder = ref('')
+const totalSpots = ref(100)
+const selectedRows = ref([])
+const tableRef = ref(null)
+
+const searchForm = reactive({
+  plateNumber: '',
+  ownerName: '',
+  phone: '',
+  parkingSpot: ''
+})
 
 const dialogVisible = ref(false)
 const isEdit = ref(false)
@@ -172,7 +192,7 @@ const form = reactive({
   plateNumber: '',
   ownerName: '',
   phone: '',
-  vehicleType: 'monthly',
+  parkingSpot: '',
   monthlyStart: '',
   monthlyEnd: '',
   remark: ''
@@ -188,44 +208,82 @@ const validatePlate = (rule, value, callback) => {
   }
 }
 
-const validateMonthlyStart = (rule, value, callback) => {
-  if (form.vehicleType === 'monthly' && !value) {
-    callback(new Error('月租车辆请选择有效期'))
+const validatePhone = (rule, value, callback) => {
+  if (!value || !value.trim()) {
+    callback(new Error('请输入联系电话'))
+  } else if (!PHONE_REGEX.test(value.trim())) {
+    callback(new Error('请输入正确的手机号'))
   } else {
     callback()
+  }
+}
+
+const validateParkingSpot = (rule, value, callback) => {
+  if (!value || !value.trim()) {
+    callback(new Error('请输入车位号'))
+  } else {
+    const num = Number(value)
+    if (!Number.isInteger(num) || num < 1 || num > totalSpots.value) {
+      callback(new Error(`车位号范围为 1 ~ ${totalSpots.value}`))
+    } else {
+      callback()
+    }
   }
 }
 
 const rules = {
   plateNumber: [{ required: true, validator: validatePlate, trigger: 'blur' }],
   ownerName: [{ required: true, message: '请输入业主姓名', trigger: 'blur' }],
-  vehicleType: [{ required: true, message: '请选择车辆类型', trigger: 'change' }],
-  monthlyStart: [{ validator: validateMonthlyStart, trigger: 'change' }],
-  monthlyEnd: [{ validator: validateMonthlyStart, trigger: 'change' }]
+  phone: [{ required: true, validator: validatePhone, trigger: 'blur' }],
+  parkingSpot: [{ required: true, validator: validateParkingSpot, trigger: 'blur' }],
+  monthlyEnd: [{ required: true, message: '请选择有效期', trigger: 'change' }],
+  monthlyStart: [{ required: true, message: '请选择有效期', trigger: 'change' }]
 }
 
 let searchTimer = null
 function handleSearch() {
   clearTimeout(searchTimer)
   searchTimer = setTimeout(() => {
-    page.value = 1
     fetchList()
   }, 300)
+}
+
+function handleSortChange({ prop, order }) {
+  sortBy.value = prop || ''
+  sortOrder.value = order === 'ascending' ? 'asc' : order === 'descending' ? 'desc' : ''
+  fetchList()
+}
+
+function isExpiringSoon(endDate) {
+  if (!endDate) return false
+  const end = new Date(endDate)
+  const now = new Date()
+  const diff = end.getTime() - now.getTime()
+  const days = diff / (1000 * 60 * 60 * 24)
+  return days <= 30
+}
+
+function rowClassName({ row }) {
+  if (isExpiringSoon(row.monthlyEnd)) {
+    return 'expiring-row'
+  }
+  return ''
 }
 
 async function fetchList() {
   loading.value = true
   try {
-    const params = {
-      page: page.value,
-      pageSize: pageSize.value
-    }
-    if (keyword.value.trim()) {
-      params.keyword = keyword.value.trim()
+    const params = {}
+    if (searchForm.plateNumber.trim()) params.plateNumber = searchForm.plateNumber.trim()
+    if (searchForm.ownerName.trim()) params.ownerName = searchForm.ownerName.trim()
+    if (searchForm.phone.trim()) params.phone = searchForm.phone.trim()
+    if (searchForm.parkingSpot.trim()) params.parkingSpot = searchForm.parkingSpot.trim()
+    if (sortBy.value) {
+      params.sortBy = sortBy.value
+      params.sortOrder = sortOrder.value
     }
     const res = await getPlatesApi(params)
     tableData.value = res.data.list
-    total.value = res.data.total
   } catch { /* handled */ }
   loading.value = false
 }
@@ -238,7 +296,7 @@ function openDialog(row) {
       plateNumber: row.plateNumber,
       ownerName: row.ownerName,
       phone: row.phone || '',
-      vehicleType: row.vehicleType,
+      parkingSpot: row.parkingSpot || '',
       monthlyStart: row.monthlyStart || '',
       monthlyEnd: row.monthlyEnd || '',
       remark: row.remark || ''
@@ -248,8 +306,8 @@ function openDialog(row) {
       plateNumber: '',
       ownerName: '',
       phone: '',
-      vehicleType: 'monthly',
-      monthlyStart: '',
+      parkingSpot: '',
+      monthlyStart: new Date().toISOString().slice(0, 10),
       monthlyEnd: '',
       remark: ''
     })
@@ -267,9 +325,9 @@ async function handleSubmit() {
       plateNumber: form.plateNumber.trim().toUpperCase(),
       ownerName: form.ownerName.trim(),
       phone: form.phone?.trim() || undefined,
-      vehicleType: form.vehicleType,
-      monthlyStart: form.vehicleType === 'monthly' ? form.monthlyStart : undefined,
-      monthlyEnd: form.vehicleType === 'monthly' ? form.monthlyEnd : undefined,
+      parkingSpot: form.parkingSpot?.trim() || undefined,
+      monthlyStart: form.monthlyStart || undefined,
+      monthlyEnd: form.monthlyEnd || undefined,
       remark: form.remark?.trim() || undefined
     }
 
@@ -301,7 +359,34 @@ async function handleDelete(row) {
   }
 }
 
-onMounted(() => fetchList())
+function handleSelectionChange(rows) {
+  selectedRows.value = rows
+}
+
+async function handleBatchDelete() {
+  if (!selectedRows.value.length) return
+  try {
+    await ElMessageBox.confirm(
+      `确认删除选中的 ${selectedRows.value.length} 条车牌记录？此操作不可恢复。`,
+      '批量删除确认',
+      { confirmButtonText: '确认删除', cancelButtonText: '取消', type: 'warning' }
+    )
+    const ids = selectedRows.value.map(r => r.id)
+    await batchDeletePlatesApi(ids)
+    ElMessage.success(`成功删除 ${ids.length} 条车牌`)
+    selectedRows.value = []
+    fetchList()
+  } catch {
+    // cancelled or handled
+  }
+}
+
+onMounted(() => {
+  fetchList()
+  getSettingsApi().then(res => {
+    totalSpots.value = res.data?.totalSpots || 100
+  }).catch(() => {})
+})
 </script>
 
 <style scoped>
@@ -323,6 +408,7 @@ onMounted(() => fetchList())
   align-items: center;
   gap: 12px;
   flex: 1;
+  flex-wrap: wrap;
 }
 
 .table-card {
@@ -338,11 +424,9 @@ onMounted(() => fetchList())
   letter-spacing: 1px;
 }
 
-.pagination {
-  display: flex;
-  justify-content: flex-end;
-  padding: 12px 16px;
-  border-top: 1px solid #F1F5F9;
+.expiry-warn {
+  color: #EF4444;
+  font-weight: 600;
 }
 
 @media (max-width: 767px) {
@@ -354,5 +438,16 @@ onMounted(() => fetchList())
   .toolbar-left {
     flex-direction: column;
   }
+
+  .toolbar-left .el-input {
+    width: 100% !important;
+  }
+}
+</style>
+
+<style>
+/* 到期高亮行样式需非 scoped */
+.el-table .expiring-row {
+  background-color: #FEF2F2 !important;
 }
 </style>

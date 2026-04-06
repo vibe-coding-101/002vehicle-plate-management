@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ============================================================
-# 车牌管理系统 v0.2.0 一键部署脚本
+# 车牌管理系统 v0.3.0 一键部署脚本
 # 用法: ./deploy.sh [start|stop|restart|status|logs|backup|help]
 # ============================================================
 
@@ -28,6 +28,7 @@ cleanup() {
     for f in "${TEMP_FILES[@]:-}"; do
         [ -f "$f" ] && rm -f "$f"
     done
+    return 0
 }
 trap cleanup EXIT
 
@@ -87,7 +88,7 @@ init_env() {
 
 # ---- 构建并启动 ----
 do_start() {
-    info "开始部署车牌管理系统 v0.2.0..."
+    info "开始部署车牌管理系统 v0.3.0..."
     check_prerequisites
     init_env
 
@@ -213,7 +214,7 @@ wait_for_healthy() {
 print_summary() {
     echo ""
     echo -e "${GREEN}========================================${NC}"
-    echo -e "${GREEN}  车牌管理系统 v0.2.0 部署完成${NC}"
+    echo -e "${GREEN}  车牌管理系统 v0.3.0 部署完成${NC}"
     echo -e "${GREEN}========================================${NC}"
     echo ""
 
@@ -247,7 +248,7 @@ print_summary() {
 # ---- 帮助信息 ----
 show_help() {
     echo ""
-    echo "车牌管理系统 v0.2.0 部署脚本"
+    echo "车牌管理系统 v0.3.0 部署脚本"
     echo ""
     echo "用法: ./deploy.sh [命令]"
     echo ""

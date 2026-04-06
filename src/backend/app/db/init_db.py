@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 
 from app.core.config import get_settings
 from app.core.security import password_to_hash
 from app.db.base import Base
 from app.db.session import create_session, engine
-from app.models import Admin, Plate, Record, Setting
+from app.models import Plate, Record, Setting, User
 
 DEFAULT_SETTINGS = [
     {"key": "total_spots", "value": "100", "description": "车位总数"},
@@ -18,15 +18,26 @@ DEFAULT_SETTINGS = [
 
 
 def init_database() -> None:
+    # 开发阶段说明：
+    # create_all 只会创建不存在的表，不会修改已有表结构。
+    # 如果修改了已有表的字段（如 plate 表移除 vehicle_type、monthly_start，新增 parking_spot），
+    # 需要手动执行 ALTER TABLE 或删除数据库文件重建。
     Base.metadata.create_all(bind=engine)
     with create_session() as db:
-        admin = db.execute(select(Admin).where(Admin.username == "admin")).scalar_one_or_none()
-        if admin is None:
+        # 迁移：为已有 user 表补 status 列
+        try:
+            db.execute(text("ALTER TABLE \"user\" ADD COLUMN status VARCHAR(16) NOT NULL DEFAULT 'active'"))
+            db.commit()
+        except Exception:
+            db.rollback()
+        user = db.execute(select(User).where(User.username == "admin")).scalar_one_or_none()
+        if user is None:
             db.add(
-                Admin(
+                User(
                     username="admin",
                     password_hash=password_to_hash(get_settings().admin_default_password),
-                    force_change_pwd=False,
+                    role="admin",
+                    force_change_password=False,
                 )
             )
 
@@ -52,7 +63,7 @@ def clear_business_data() -> None:
     with create_session() as db:
         db.execute(delete(Record))
         db.execute(delete(Plate))
-        db.execute(delete(Admin))
+        db.execute(delete(User))
         db.execute(delete(Setting))
         db.commit()
     init_database()

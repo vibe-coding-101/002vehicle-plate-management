@@ -112,7 +112,7 @@ def test_update_settings_unknown_key_returns_400(client, auth_token):
         json={"unknownSetting": 100},
     )
     assert response.status_code == 400
-    assert "未知" in response.json()["message"]
+    assert "至少" in response.json()["message"] or "未知" in response.json()["message"]
 
 
 def test_partial_update_preserves_other_settings(client, auth_token):

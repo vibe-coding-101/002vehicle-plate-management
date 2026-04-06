@@ -34,6 +34,20 @@ def format_datetime(value: datetime | None) -> str | None:
     return value.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def format_datetime_local(value: datetime | None, tz_offset: int = 0) -> str:
+    """将 UTC 时间按 tz_offset 转换为本地时间并格式化。
+
+    tz_offset 为 JavaScript Date.getTimezoneOffset() 的返回值，
+    例如 UTC+8 返回 -480，转换公式: local = utc - offset。
+    """
+    if value is None:
+        return ""
+    dt = value.astimezone(UTC)
+    if tz_offset:
+        dt = dt + timedelta(minutes=-tz_offset)
+    return dt.strftime("%Y-%m-%d %H:%M")
+
+
 def parse_date(value: str) -> date:
     return date.fromisoformat(value.strip())
 

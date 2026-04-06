@@ -2,9 +2,20 @@
   <div class="records-page">
     <!-- 筛选栏 -->
     <div class="filter-bar">
-      <label>日期范围</label>
+      <label>进场时间</label>
       <el-date-picker
-        v-model="dateRange"
+        v-model="entryDateRange"
+        type="daterange"
+        range-separator="~"
+        start-placeholder="开始日期"
+        end-placeholder="结束日期"
+        value-format="YYYY-MM-DD"
+        style="width: 260px"
+        :clearable="true"
+      />
+      <label>出场时间</label>
+      <el-date-picker
+        v-model="exitDateRange"
         type="daterange"
         range-separator="~"
         start-placeholder="开始日期"
@@ -26,6 +37,7 @@
         <el-option label="在场" value="in" />
         <el-option label="已离场" value="out" />
       </el-select>
+      <el-button type="primary" size="small" @click="handleSearch">查询</el-button>
       <el-button size="small" @click="resetFilters">重置</el-button>
     </div>
 
@@ -111,7 +123,7 @@
     <!-- 登记进场弹窗 -->
     <el-dialog v-model="entryDialogVisible" title="登记进场" width="480px" destroy-on-close>
       <el-form ref="entryFormRef" :model="entryForm" label-width="80px">
-        <el-form-item label="车牌号" prop="plateNumber" :rules="[{ required: true, message: '请输入车牌号', trigger: 'blur' }]">
+        <el-form-item label="车牌号" prop="plateNumber" :rules="entryPlateRules">
           <el-autocomplete
             v-model="entryForm.plateNumber"
             :fetch-suggestions="queryPlates"
@@ -188,7 +200,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, watch, onMounted } from 'vue'
 import { Download, Plus } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { getRecordsApi, createRecordApi, exitRecordByPlateApi, exportRecordsApi, checkInStatusApi } from '../api/records'
@@ -201,7 +213,8 @@ const total = ref(0)
 const page = ref(1)
 const pageSize = ref(20)
 
-const dateRange = ref(null)
+const entryDateRange = ref(null)
+const exitDateRange = ref(null)
 const filters = reactive({
   plateNumber: '',
   vehicleType: '',
@@ -227,8 +240,24 @@ const exitForm = reactive({
   checkedPlateNumber: ''
 })
 
+const PLATE_RE = /^[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤川青藏琼宁][A-Z][A-Z0-9]{5,6}$/
+
+function validatePlate(rule, value, callback) {
+  if (!value || !value.trim()) {
+    callback(new Error('请输入车牌号'))
+  } else if (!PLATE_RE.test(value.trim().toUpperCase())) {
+    callback(new Error('车牌号格式不正确，如：京A12345'))
+  } else {
+    callback()
+  }
+}
+
+const entryPlateRules = [
+  { required: true, validator: validatePlate, trigger: 'blur' }
+]
+
 function vehicleTypeLabel(type) {
-  const map = { monthly: '月租', temporary: '临时', unregistered: '未登记' }
+  const map = { monthly: '月租', temporary: '临时', unregistered: '未登记', registered: '临时' }
   return map[type] || type || '-'
 }
 
@@ -256,8 +285,14 @@ function normalizePlateNumber(value) {
   return value?.trim().toUpperCase() || ''
 }
 
+function handleSearch() {
+  page.value = 1
+  fetchList()
+}
+
 function resetFilters() {
-  dateRange.value = null
+  entryDateRange.value = null
+  exitDateRange.value = null
   filters.plateNumber = ''
   filters.vehicleType = ''
   filters.status = ''
@@ -270,9 +305,13 @@ function getFilterParams() {
     page: page.value,
     pageSize: pageSize.value
   }
-  if (dateRange.value && dateRange.value.length === 2) {
-    params.startDate = dateRange.value[0]
-    params.endDate = dateRange.value[1]
+  if (entryDateRange.value && entryDateRange.value.length === 2) {
+    params.entryStartDate = entryDateRange.value[0]
+    params.entryEndDate = entryDateRange.value[1]
+  }
+  if (exitDateRange.value && exitDateRange.value.length === 2) {
+    params.exitStartDate = exitDateRange.value[0]
+    params.exitEndDate = exitDateRange.value[1]
   }
   if (filters.plateNumber.trim()) params.plateNumber = filters.plateNumber.trim()
   if (filters.vehicleType) params.vehicleType = filters.vehicleType
@@ -447,6 +486,7 @@ async function handleExport() {
     const params = getFilterParams()
     delete params.page
     delete params.pageSize
+    params.tzOffset = new Date().getTimezoneOffset()
     const response = await exportRecordsApi(params)
     // 从 response header 获取文件名
     const blob = new Blob([response.data], { type: 'text/csv;charset=utf-8' })

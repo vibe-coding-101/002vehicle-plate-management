@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 
 from sqlalchemy import Date, DateTime, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
@@ -16,14 +16,15 @@ class Plate(Base):
     plate_number: Mapped[str] = mapped_column(String(32), unique=True, nullable=False, index=True)
     owner_name: Mapped[str] = mapped_column(String(128), nullable=False, index=True)
     phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
-    vehicle_type: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    parking_spot: Mapped[str | None] = mapped_column(String(32), nullable=True)
     monthly_start: Mapped[date | None] = mapped_column(Date, nullable=True)
     monthly_end: Mapped[date | None] = mapped_column(Date, nullable=True)
     remark: Mapped[str | None] = mapped_column(Text, nullable=True)
-    created_at: Mapped[DateTime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
-    updated_at: Mapped[DateTime] = mapped_column(
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
         default=utcnow,
         onupdate=utcnow,
     )
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

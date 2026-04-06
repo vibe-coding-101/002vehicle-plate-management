@@ -25,6 +25,11 @@ export function deletePlateApi(id) {
   return request.delete(`/plates/${id}`)
 }
 
+// 批量删除车牌
+export function batchDeletePlatesApi(ids) {
+  return request.post('/plates/batch-delete', ids)
+}
+
 // 搜索车牌（自动补全）
 export function searchPlatesApi(params) {
   return request.get('/plates/search', { params })

@@ -17,8 +17,11 @@ def export_records(
     plateNumber: str | None = None,
     vehicleType: str | None = None,
     status: str | None = None,
-    startDate: str | None = None,
-    endDate: str | None = None,
+    entryStartDate: str | None = None,
+    entryEndDate: str | None = None,
+    exitStartDate: str | None = None,
+    exitEndDate: str | None = None,
+    tzOffset: int = 0,
     db: Session = Depends(get_db),
 ):
     csv_content, filename = records_service.export_records(
@@ -26,8 +29,11 @@ def export_records(
         plateNumber,
         vehicleType,
         status,
-        startDate,
-        endDate,
+        entryStartDate,
+        entryEndDate,
+        exitStartDate,
+        exitEndDate,
+        tzOffset,
     )
     headers = {"Content-Disposition": f'attachment; filename="{filename}"'}
     return Response(content=csv_content, media_type="text/csv; charset=utf-8", headers=headers)
@@ -45,8 +51,10 @@ def list_records(
     plateNumber: str | None = None,
     vehicleType: str | None = None,
     status: str | None = None,
-    startDate: str | None = None,
-    endDate: str | None = None,
+    entryStartDate: str | None = None,
+    entryEndDate: str | None = None,
+    exitStartDate: str | None = None,
+    exitEndDate: str | None = None,
     sortBy: str = "entry_time",
     sortOrder: str = "desc",
     db: Session = Depends(get_db),
@@ -59,8 +67,10 @@ def list_records(
             plateNumber,
             vehicleType,
             status,
-            startDate,
-            endDate,
+            entryStartDate,
+            entryEndDate,
+            exitStartDate,
+            exitEndDate,
             sortBy,
             sortOrder,
         )

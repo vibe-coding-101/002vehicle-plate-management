@@ -5,11 +5,15 @@ from urllib.parse import quote
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.dates import day_range, ensure_aware, format_datetime, parse_date, parse_datetime, utcnow
+from app.core.dates import day_range, ensure_aware, format_datetime, format_datetime_local, parse_date, parse_datetime, utcnow
 from app.core.exceptions import APIError
 from app.models import Plate, Record
+
+_RECORD_ACTIVE = Record.deleted_at.is_(None)
+_PLATE_ACTIVE = Plate.deleted_at.is_(None)
 from app.services.settings_service import get_settings_map
 from app.utils.fee import calculate_fee
+from app.utils.validators import validate_plate_number
 
 
 def format_record(record: Record) -> dict:
@@ -32,10 +36,12 @@ def _build_record_filters(
     plate_number: str | None = None,
     vehicle_type: str | None = None,
     status: str | None = None,
-    start_date: str | None = None,
-    end_date: str | None = None,
+    entry_start_date: str | None = None,
+    entry_end_date: str | None = None,
+    exit_start_date: str | None = None,
+    exit_end_date: str | None = None,
 ) -> list:
-    filters = []
+    filters = [_RECORD_ACTIVE]
     if plate_number and plate_number.strip():
         filters.append(Record.plate_number.like(f"%{plate_number.strip()}%"))
     if vehicle_type in {"monthly", "temporary", "unregistered"}:
@@ -43,11 +49,17 @@ def _build_record_filters(
     if status in {"in", "out"}:
         filters.append(Record.status == status)
 
-    start_time, end_time = day_range(start_date, end_date)
-    if start_time:
-        filters.append(Record.entry_time >= start_time)
-    if end_time:
-        filters.append(Record.entry_time <= end_time)
+    entry_start, entry_end = day_range(entry_start_date, entry_end_date)
+    if entry_start:
+        filters.append(Record.entry_time >= entry_start)
+    if entry_end:
+        filters.append(Record.entry_time <= entry_end)
+
+    exit_start, exit_end = day_range(exit_start_date, exit_end_date)
+    if exit_start:
+        filters.append(Record.exit_time >= exit_start)
+    if exit_end:
+        filters.append(Record.exit_time <= exit_end)
 
     return filters
 
@@ -57,21 +69,26 @@ def export_records(
     plate_number: str | None = None,
     vehicle_type: str | None = None,
     status: str | None = None,
-    start_date: str | None = None,
-    end_date: str | None = None,
+    entry_start_date: str | None = None,
+    entry_end_date: str | None = None,
+    exit_start_date: str | None = None,
+    exit_end_date: str | None = None,
+    tz_offset: int = 0,
 ) -> tuple[str, str]:
-    if start_date and end_date:
-        diff_days = (parse_date(end_date) - parse_date(start_date)).days
+    start = entry_start_date or exit_start_date
+    end = entry_end_date or exit_end_date
+    if start and end:
+        diff_days = (parse_date(end) - parse_date(start)).days
         if diff_days > 365:
             raise APIError(400, "导出日期范围不能超过365天")
 
     rows = db.execute(
         select(Record)
-        .where(*_build_record_filters(plate_number, vehicle_type, status, start_date, end_date))
+        .where(*_build_record_filters(plate_number, vehicle_type, status, entry_start_date, entry_end_date, exit_start_date, exit_end_date))
         .order_by(Record.entry_time.desc())
     ).scalars()
 
-    vehicle_type_map = {"monthly": "月租", "temporary": "临时", "unregistered": "未登记"}
+    vehicle_type_map = {"monthly": "月租", "temporary": "临时", "unregistered": "未登记", "registered": "临时"}
     status_map = {"in": "在场", "out": "已离场"}
 
     csv_lines = ["\ufeff序号,车牌号,车辆类型,进场时间,出场时间,停留时长(分钟),应收金额(元),状态"]
@@ -82,8 +99,8 @@ def export_records(
                     str(index),
                     row.plate_number,
                     vehicle_type_map.get(row.vehicle_type, row.vehicle_type),
-                    format_datetime(row.entry_time) or "",
-                    format_datetime(row.exit_time) or "",
+                    format_datetime_local(row.entry_time, tz_offset),
+                    format_datetime_local(row.exit_time, tz_offset),
                     "" if row.duration_minutes is None else str(row.duration_minutes),
                     str(row.fee if row.fee is not None else 0),
                     status_map.get(row.status, row.status),
@@ -130,8 +147,10 @@ def list_records(
     plate_number: str | None = None,
     vehicle_type: str | None = None,
     status: str | None = None,
-    start_date: str | None = None,
-    end_date: str | None = None,
+    entry_start_date: str | None = None,
+    entry_end_date: str | None = None,
+    exit_start_date: str | None = None,
+    exit_end_date: str | None = None,
     sort_by: str = "entry_time",
     sort_order: str = "desc",
 ) -> dict:
@@ -153,7 +172,7 @@ def list_records(
     else:
         order_by = order_column.desc()
 
-    filters = _build_record_filters(plate_number, vehicle_type, status, start_date, end_date)
+    filters = _build_record_filters(plate_number, vehicle_type, status, entry_start_date, entry_end_date, exit_start_date, exit_end_date)
     total = db.execute(select(func.count()).select_from(Record).where(*filters)).scalar_one()
     rows = db.execute(
         select(Record)
@@ -172,10 +191,17 @@ def list_records(
 
 
 def create_record(db: Session, plate_number: str | None, entry_time: str | None) -> dict:
-    if not plate_number or not plate_number.strip():
-        raise APIError(400, "车牌号不能为空")
+    try:
+        trimmed_plate = validate_plate_number(plate_number or "")
+    except ValueError as e:
+        raise APIError(400, str(e))
 
-    trimmed_plate = plate_number.strip().upper()
+    settings = get_settings_map(db)
+    total_spots = int(settings.get("total_spots", 100))
+    in_count = db.execute(select(func.count()).select_from(Record).where(_RECORD_ACTIVE, Record.status == "in")).scalar_one()
+    if in_count >= total_spots:
+        raise APIError(400, f"车位已满（{in_count}/{total_spots}），无法进场")
+
     active_record = db.execute(
         select(Record)
         .where(Record.plate_number == trimmed_plate, Record.status == "in")
@@ -194,12 +220,20 @@ def create_record(db: Session, plate_number: str | None, entry_time: str | None)
             },
         )
 
-    plate = db.execute(select(Plate).where(Plate.plate_number == trimmed_plate)).scalar_one_or_none()
+    plate = db.execute(select(Plate).where(_PLATE_ACTIVE, Plate.plate_number == trimmed_plate)).scalar_one_or_none()
     now = parse_datetime(entry_time) if entry_time else utcnow()
+
+    if plate and plate.monthly_start and plate.monthly_end:
+        vehicle_type = "monthly"
+    elif plate:
+        vehicle_type = "temporary"
+    else:
+        vehicle_type = "unregistered"
+
     record = Record(
         plate_id=plate.id if plate else None,
         plate_number=trimmed_plate,
-        vehicle_type=plate.vehicle_type if plate else "unregistered",
+        vehicle_type=vehicle_type,
         entry_time=now,
         status="in",
         fee=0,
@@ -245,10 +279,10 @@ def exit_record(db: Session, record_id: int, exit_time: str | None) -> dict:
 
 
 def exit_record_by_plate(db: Session, plate_number: str | None, exit_time: str | None) -> dict:
-    if not plate_number or not plate_number.strip():
-        raise APIError(400, "车牌号不能为空")
-
-    trimmed_plate = plate_number.strip().upper()
+    try:
+        trimmed_plate = validate_plate_number(plate_number or "")
+    except ValueError as e:
+        raise APIError(400, str(e))
     record = db.execute(
         select(Record)
         .where(Record.plate_number == trimmed_plate, Record.status == "in")

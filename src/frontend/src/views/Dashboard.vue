@@ -4,8 +4,17 @@
     <div class="overview-grid">
       <div class="overview-card">
         <div class="label">
+          <el-icon color="#7C3AED"><Tickets /></el-icon>
+          录入车牌
+        </div>
+        <div class="value">{{ overview.plateCount ?? 0 }}<span> 辆</span></div>
+        <div class="sub">已登记车辆总数</div>
+      </div>
+
+      <div class="overview-card">
+        <div class="label">
           <el-icon color="#2563EB"><Van /></el-icon>
-          当前在场车辆
+          在场车辆
         </div>
         <div class="value">
           {{ overview.occupiedSpots }}
@@ -26,23 +35,9 @@
             <div class="dot dot-amber" />
             临时 <strong>{{ overview.temporaryIn }}</strong>
           </div>
-        </div>
-      </div>
-
-      <div class="overview-card">
-        <div class="label">
-          <el-icon color="#059669"><TrendCharts /></el-icon>
-          车位占用率
-        </div>
-        <div class="value">{{ (overview.occupancyRate * 100).toFixed(1) }}<span>%</span></div>
-        <div class="progress-bar">
-          <div
-            class="fill fill-green"
-            :style="{ width: (overview.occupancyRate * 100) + '%' }"
-          />
-        </div>
-        <div class="sub">
-          空余车位 <strong>{{ overview.availableSpots }}</strong> 个
+          <div class="detail-item">
+            空余 <strong>{{ overview.availableSpots }}</strong>
+          </div>
         </div>
       </div>
 
@@ -87,6 +82,19 @@
       <div class="chart-card">
         <div class="chart-header">
           <div class="chart-title">收入统计</div>
+          <div class="chart-header-controls">
+            <el-date-picker
+              v-model="revenueRange"
+              type="monthrange"
+              range-separator="~"
+              start-placeholder="开始月份"
+              end-placeholder="结束月份"
+              value-format="YYYY-MM"
+              style="width: 240px"
+              :clearable="true"
+              @change="handleRevenueRangeChange"
+            />
+          </div>
         </div>
         <div ref="revenueChartRef" class="chart-container" />
         <div class="income-summary">
@@ -110,13 +118,14 @@
 
 <script setup>
 import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
-import { Van, TrendCharts, Money } from '@element-plus/icons-vue'
+import { Van, Money, Tickets } from '@element-plus/icons-vue'
 import * as echarts from 'echarts'
 import { getParkingOverviewApi, getPeakHoursApi, getRevenueApi } from '../api/stats'
 
 const loading = ref(false)
 const overview = ref({
   totalSpots: 0,
+  plateCount: 0,
   occupiedSpots: 0,
   availableSpots: 0,
   occupancyRate: 0,
@@ -127,6 +136,7 @@ const revenue = ref({
   currentMonth: { temporaryIncome: 0, monthlyIncome: 0, totalIncome: 0 },
   monthlyTrend: []
 })
+const revenueRange = ref(null)
 const peakDays = ref(7)
 const peakChartRef = ref(null)
 const revenueChartRef = ref(null)
@@ -148,15 +158,24 @@ async function fetchOverview() {
 
 async function fetchPeakHours() {
   try {
-    const res = await getPeakHoursApi({ days: peakDays.value })
+    const res = await getPeakHoursApi({ days: peakDays.value, tzOffset: new Date().getTimezoneOffset() })
     await nextTick()
     renderPeakChart(res.data)
   } catch { /* handled by interceptor */ }
 }
 
+function handleRevenueRangeChange() {
+  fetchRevenue()
+}
+
 async function fetchRevenue() {
   try {
-    const res = await getRevenueApi()
+    const params = {}
+    if (revenueRange.value && revenueRange.value.length === 2) {
+      params.startMonth = revenueRange.value[0]
+      params.endMonth = revenueRange.value[1]
+    }
+    const res = await getRevenueApi(params)
     revenue.value = res.data
     await nextTick()
     renderRevenueChart(res.data)
@@ -177,16 +196,18 @@ function renderPeakChart(data) {
       trigger: 'axis',
       formatter: '{b}时<br/>平均进场: {c} 辆'
     },
-    grid: { top: 20, right: 20, bottom: 30, left: 45 },
+    grid: { top: 24, right: 24, bottom: 40, left: 56 },
     xAxis: {
       type: 'category',
       data: hours.map(h => h.hour),
-      axisLabel: { formatter: '{value}' },
-      name: '时'
+      axisLabel: { formatter: '{value}时', margin: 12 },
+      boundaryGap: false
     },
     yAxis: {
       type: 'value',
       name: '辆',
+      nameLocation: 'middle',
+      nameGap: 40,
       splitLine: { lineStyle: { color: '#F1F5F9' } }
     },
     series: [{
@@ -232,14 +253,17 @@ function renderRevenueChart(data) {
       data: ['临时停车收入', '月租收入'],
       bottom: 0
     },
-    grid: { top: 20, right: 20, bottom: 40, left: 50 },
+    grid: { top: 24, right: 24, bottom: 48, left: 64 },
     xAxis: {
       type: 'category',
-      data: months
+      data: months,
+      axisLabel: { margin: 14 }
     },
     yAxis: {
       type: 'value',
       name: '元',
+      nameLocation: 'middle',
+      nameGap: 48,
       splitLine: { lineStyle: { color: '#F1F5F9' } }
     },
     series: [
@@ -428,7 +452,7 @@ onBeforeUnmount(() => {
 }
 
 .chart-container {
-  height: 260px;
+  height: 300px;
 }
 
 .income-summary {

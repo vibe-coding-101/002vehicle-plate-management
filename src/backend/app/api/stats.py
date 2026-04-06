@@ -17,10 +17,10 @@ def parking_overview(db: Session = Depends(get_db)):
 
 
 @router.get("/peak-hours")
-def peak_hours(days: int = 7, db: Session = Depends(get_db)):
-    return success_response(stats_service.peak_hours(db, days))
+def peak_hours(days: int = 7, tzOffset: int = 0, db: Session = Depends(get_db)):
+    return success_response(stats_service.peak_hours(db, days, tzOffset))
 
 
 @router.get("/revenue")
-def revenue(db: Session = Depends(get_db)):
-    return success_response(stats_service.revenue(db))
+def revenue(startMonth: str | None = None, endMonth: str | None = None, db: Session = Depends(get_db)):
+    return success_response(stats_service.revenue(db, startMonth, endMonth))

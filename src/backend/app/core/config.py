@@ -57,10 +57,16 @@ class Settings:
     admin_default_password: str
 
 
+def validate_settings(s: Settings) -> None:
+    """启动时校验关键配置，缺失则立即报错终止。"""
+    if not s.jwt_secret:
+        raise RuntimeError("JWT_SECRET 环境变量不能为空，请在 .env 中设置")
+
+
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
     _load_env()
-    return Settings(
+    s = Settings(
         app_name="Vehicle Plate Management",
         node_env=os.getenv("NODE_ENV", "development"),
         port=int(os.getenv("PORT", "3000")),
@@ -71,3 +77,5 @@ def get_settings() -> Settings:
         database_url=os.getenv("DATABASE_URL") or _db_path_to_url(os.getenv("DB_PATH")),
         admin_default_password=os.getenv("ADMIN_DEFAULT_PASSWORD", "admin123"),
     )
+    validate_settings(s)
+    return s

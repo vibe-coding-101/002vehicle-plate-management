@@ -7,16 +7,25 @@ const user = ref(null)
 export function useAuth() {
   const router = useRouter()
 
-  const isLoggedIn = computed(() => !!localStorage.getItem('token'))
+  const isLoggedIn = computed(() => !!sessionStorage.getItem('token'))
 
   function getToken() {
-    return localStorage.getItem('token')
+    return sessionStorage.getItem('token')
   }
+
+  function getRole() {
+    return sessionStorage.getItem('role')
+  }
+
+  const isAdmin = computed(() => getRole() === 'admin')
 
   async function login(username, password) {
     const res = await loginApi({ username, password })
-    const { token } = res.data
-    localStorage.setItem('token', token)
+    const { token, role } = res.data
+    sessionStorage.setItem('token', token)
+    if (role) {
+      sessionStorage.setItem('role', role)
+    }
     return res.data
   }
 
@@ -24,6 +33,9 @@ export function useAuth() {
     try {
       const res = await getMeApi()
       user.value = res.data
+      if (res.data?.role) {
+        sessionStorage.setItem('role', res.data.role)
+      }
       return res.data
     } catch {
       user.value = null
@@ -36,7 +48,8 @@ export function useAuth() {
   }
 
   function logout() {
-    localStorage.removeItem('token')
+    sessionStorage.removeItem('token')
+    sessionStorage.removeItem('role')
     user.value = null
     router.push('/login')
   }
@@ -44,7 +57,9 @@ export function useAuth() {
   return {
     user,
     isLoggedIn,
+    isAdmin,
     getToken,
+    getRole,
     login,
     fetchUser,
     changePassword,

@@ -11,6 +11,6 @@ export function getPeakHoursApi(params) {
 }
 
 // 收入统计
-export function getRevenueApi() {
-  return request.get('/stats/revenue')
+export function getRevenueApi(params) {
+  return request.get('/stats/revenue', { params })
 }

@@ -105,7 +105,7 @@ def test_create_record_with_registered_plate(client, auth_token):
     )
     body = response.json()
     assert response.status_code == 201
-    assert body["data"]["vehicleType"] == "temporary"
+    assert body["data"]["vehicleType"] == "registered"
     assert body["data"]["registered"] is True
     assert body["data"]["plateId"] is not None
 

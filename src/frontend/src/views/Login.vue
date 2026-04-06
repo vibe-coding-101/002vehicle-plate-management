@@ -56,7 +56,7 @@
         </el-form-item>
       </el-form>
 
-      <div class="footer-text">车牌管理系统 v0.1.0</div>
+      <div class="footer-text">车牌管理系统 v0.3.0</div>
     </div>
 
   </div>
@@ -66,6 +66,7 @@
 import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { User, Lock, Van } from '@element-plus/icons-vue'
+import { ElMessageBox } from 'element-plus'
 import { useAuth } from '../composables/useAuth'
 
 const router = useRouter()
@@ -89,8 +90,19 @@ async function handleLogin() {
   loading.value = true
   loginError.value = ''
   try {
-    await login(form.username, form.password)
-    router.push('/dashboard')
+    const data = await login(form.username, form.password)
+    if (data.role === 'admin') {
+      router.push('/dashboard')
+    } else {
+      router.push('/plates')
+    }
+    if (data.forceChangePassword) {
+      ElMessageBox.confirm(
+        '检测到您仍在使用初始密码，建议尽快前往「账号设置」修改密码以确保安全。',
+        '安全提示',
+        { confirmButtonText: '知道了', showCancelButton: false, type: 'warning' }
+      )
+    }
   } catch {
     loginError.value = '用户名或密码错误，请重新输入'
   } finally {
